@@ -63,11 +63,22 @@ db.exec(`
     FOREIGN KEY (user_id) REFERENCES users(id)
   );
 
+  CREATE TABLE IF NOT EXISTS chunks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    material_id INTEGER NOT NULL,
+    strategy TEXT NOT NULL,
+    location TEXT NOT NULL,
+    text TEXT NOT NULL,
+    embedding BLOB,
+    FOREIGN KEY (material_id) REFERENCES materials(id)
+  );
+
   CREATE INDEX IF NOT EXISTS idx_materials_user_id ON materials(user_id);
   CREATE INDEX IF NOT EXISTS idx_materials_file_hash ON materials(file_hash);
   CREATE INDEX IF NOT EXISTS idx_concepts_material_id ON concepts(material_id);
   CREATE INDEX IF NOT EXISTS idx_questions_concept_id ON questions(concept_id);
   CREATE INDEX IF NOT EXISTS idx_answer_history_user_id ON answer_history(user_id);
+  CREATE INDEX IF NOT EXISTS idx_chunks_material ON chunks(material_id, strategy);
 `);
 
 // Additive migrations, safe to run repeatedly on an existing database.

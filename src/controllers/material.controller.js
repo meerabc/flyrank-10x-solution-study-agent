@@ -4,9 +4,12 @@ const path = require('path');
 const materialModel = require('../models/material.model');
 const conceptModel = require('../models/concept.model');
 const questionModel = require('../models/question.model');
+const chunkModel = require('../models/chunk.model');
 const { ingestPdf } = require('../services/ingest-pdf.service');
 const { ingestPptx } = require('../services/ingest-pptx.service');
 const { extractConcept, generateQuestion } = require('../services/gemini.service');
+const { chunkUnits } = require('../services/chunking.service');
+const retrievalService = require('../services/retrieval.service');
 
 // Pacing between consecutive LLM calls. Gemini's free tier allows 15 requests
 // per minute; one call every 10s stays comfortably under it (see BUILDLOG.md).
@@ -68,20 +71,28 @@ function contentMatchesExtension(buffer, ext) {
   return false;
 }
 
-async function processFile(materialId, filePath, fileType) {
-  let units = [];
-
+async function ingestUnits(filePath, fileType) {
   if (fileType === 'pdf') {
     const result = await ingestPdf(filePath);
-    units = result.pages.map((p) => ({ location: `page ${p.pageNumber}`, text: p.text, images: [] }));
-  } else if (fileType === 'pptx') {
+    return result.pages.map((p) => ({ location: `page ${p.pageNumber}`, text: p.text, images: [] }));
+  }
+  if (fileType === 'pptx') {
     const result = await ingestPptx(filePath);
-    units = result.slides.map((s) => ({
+    return result.slides.map((s) => ({
       location: `slide ${s.slideNumber}`,
       text: s.text,
       images: s.mediaNames.map((name) => findMediaContent(result.media, name)).filter(Boolean),
     }));
   }
+  return [];
+}
+
+async function processFile(materialId, filePath, fileType) {
+  const units = await ingestUnits(filePath, fileType);
+
+  // Store the raw page chunks immediately: the search index is derived from
+  // these, so changing the chunking strategy never requires re-running the LLM.
+  chunkModel.replaceChunks(materialId, 'page', chunkUnits(units, 'page'));
 
   materialModel.updateProgress(materialId, { unitsDone: 0, unitsTotal: units.length });
 
@@ -134,6 +145,14 @@ async function processFile(materialId, filePath, fileType) {
   }
 
   materialModel.updateStatus(materialId, 'done');
+
+  // Build the search index for the configured strategy. Non-fatal: the quiz
+  // works without it, and ask() reports a clear error if it is missing.
+  try {
+    await retrievalService.buildIndex(materialId);
+  } catch (err) {
+    console.error(`Search index build failed for material ${materialId}:`, err.message);
+  }
 }
 
 async function upload(req, res) {
@@ -160,10 +179,27 @@ async function upload(req, res) {
 
   const cached = materialModel.findByHash(req.userId, fileHash);
   if (cached && cached.status === 'done') {
+    let searchReady = true;
+    if (!chunkModel.hasChunks(cached.id, 'page')) {
+      // Material processed before the retrieval upgrade existed: rebuild the
+      // search index from the bytes we just received (ingestion only, no LLM).
+      const backfillPath = path.join(__dirname, '..', '..', 'data', `backfill-${cached.id}.${ext}`);
+      try {
+        fs.writeFileSync(backfillPath, buffer);
+        chunkModel.replaceChunks(cached.id, 'page', chunkUnits(await ingestUnits(backfillPath, ext), 'page'));
+        await retrievalService.buildIndex(cached.id);
+      } catch (err) {
+        searchReady = false;
+        console.error(`Search index backfill failed for material ${cached.id}:`, err.message);
+      } finally {
+        fs.unlink(backfillPath, () => {});
+      }
+    }
     return res.status(200).json({
       materialId: cached.id,
       status: cached.status,
       cached: true,
+      searchReady,
       message: 'This exact file was already processed, returning existing results',
     });
   }
@@ -185,6 +221,7 @@ async function upload(req, res) {
     // Reprocess in place: clear whatever partial results the failed run left
     // behind, so the retry starts from a clean slate and rows don't accumulate.
     materialModel.deleteMaterialContent(cached.id);
+    chunkModel.deleteChunksForMaterial(cached.id);
     materialModel.resetForReprocessing(cached.id, { fileName, fileType: ext });
     materialId = cached.id;
   } else {
@@ -211,6 +248,7 @@ async function upload(req, res) {
     .catch((err) => {
       console.error(`Background processing failed for material ${materialId}:`, err.message);
       materialModel.deleteMaterialContent(materialId);
+      chunkModel.deleteChunksForMaterial(materialId);
       materialModel.updateStatus(materialId, 'failed');
     })
     .finally(() => {

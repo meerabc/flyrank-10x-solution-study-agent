@@ -22,6 +22,7 @@
   "homepage": "https://github.com/meerabc/flyrank-10x-solution-study-agent#readme",
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
+    "@huggingface/transformers": "^4.3.2",
     "bcrypt": "^6.0.0",
     "better-sqlite3": "^13.0.3",
     "dotenv": "^17.4.2",

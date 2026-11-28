@@ -1,5 +1,6 @@
 const materialModel = require('../models/material.model');
 const questionModel = require('../models/question.model');
+const retrievalService = require('../services/retrieval.service');
 
 function getQuiz(req, res) {
   const material = materialModel.getMaterialById(req.params.id, req.userId);
@@ -66,4 +67,37 @@ function submitAnswer(req, res) {
   res.status(201).json({ recorded: true });
 }
 
-module.exports = { getQuiz, submitAnswer };
+/**
+ * Hybrid retrieval (BM25 + dense embeddings, RRF-fused) over a material's
+ * chunks. The response includes the intermediate rankings so a client can
+ * show the reasoning, not just the final passages.
+ */
+async function ask(req, res) {
+  const material = materialModel.getMaterialById(req.params.id, req.userId);
+  if (!material) {
+    return res.status(404).json({ error: 'Material not found' });
+  }
+
+  if (material.status !== 'done') {
+    return res.status(409).json({ error: `Material is not ready, status: ${material.status}` });
+  }
+
+  const query = typeof req.body.query === 'string' ? req.body.query.trim() : '';
+  if (!query) {
+    return res.status(400).json({ error: 'query (string) is required' });
+  }
+
+  const k = Math.min(Math.max(parseInt(req.body.k, 10) || 5, 1), 20);
+
+  try {
+    const out = await retrievalService.searchMaterial(material.id, query, k);
+    res.json({ materialId: material.id, query, k, ...out });
+  } catch (err) {
+    if (err && err.code === 'NOT_INDEXED') {
+      return res.status(409).json({ error: err.message, notIndexed: true });
+    }
+    throw err;
+  }
+}
+
+module.exports = { getQuiz, submitAnswer, ask };
