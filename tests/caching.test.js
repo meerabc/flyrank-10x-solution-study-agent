@@ -1,3 +1,6 @@
+// Tests must be self-sufficient: no .env file is required to run the suite.
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-only-secret-not-for-production';
+
 const { test } = require('node:test');
 const assert = require('node:assert');
 const crypto = require('crypto');

@@ -1,7 +1,21 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash-lite' });
+// Created lazily so a missing key produces a clear error at the point of use
+// (upload processing) instead of an obscure SDK error, and so the server can
+// start and serve auth/cache routes without a key.
+let model = null;
+
+function getModel() {
+  if (!model) {
+    if (!process.env.GEMINI_API_KEY) {
+      throw new Error('GEMINI_API_KEY is not set. Add it to .env (free key: https://aistudio.google.com/) and restart the server.');
+    }
+    model = new GoogleGenerativeAI(process.env.GEMINI_API_KEY).getGenerativeModel({
+      model: 'gemini-3.5-flash-lite',
+    });
+  }
+  return model;
+}
 
 const EXTRACTION_PROMPT = `You are analyzing one slide or page from study material.
 Identify the core teachable concept, ignoring filler like slide numbers, headers,

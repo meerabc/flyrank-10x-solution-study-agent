@@ -1,4 +1,9 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
+
+const { assertConfig } = require('./config/env');
+// Fail fast on unusable configuration (e.g. missing JWT secret) before any route is wired.
+assertConfig();
+
 const express = require('express');
 const db = require('./config/db');
 const authRoutes = require('./routes/auth.routes');
