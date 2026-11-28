@@ -10,11 +10,7 @@ const { ingestPptx } = require('../services/ingest-pptx.service');
 const { extractConcept, generateQuestion } = require('../services/gemini.service');
 const { chunkUnits } = require('../services/chunking.service');
 const retrievalService = require('../services/retrieval.service');
-
-// Pacing between consecutive LLM calls. Gemini's free tier allows 15 requests
-// per minute; one call every 10s stays comfortably under it (see BUILDLOG.md).
-const PACING_MS = 10000;
-const LLM_CALL_TIMEOUT_MS = 120000;
+const { delay, callWithRetry, withTimeout, PACING_MS } = require('../utils/pace');
 
 function hashFile(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex');
@@ -23,41 +19,6 @@ function hashFile(buffer) {
 function findMediaContent(mediaMap, fileName) {
   const key = Object.keys(mediaMap).find((k) => k.endsWith(fileName));
   return key ? mediaMap[key] : null;
-}
-
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function isRateLimitError(err) {
-  if (!err) return false;
-  if (err.status === 429) return true;
-  return /429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(String(err.message || ''));
-}
-
-async function callWithRetry(fn, maxRetries = 4) {
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      return await fn();
-    } catch (err) {
-      if (!isRateLimitError(err) || attempt === maxRetries) {
-        throw err;
-      }
-      const retryMatch = err.message.match(/retry(?:Delay)?[:\s]+([\d.]+)\s*s/i);
-      const waitSeconds = retryMatch ? parseFloat(retryMatch[1]) + 3 : 20;
-      console.log(`Rate limited, waiting ${waitSeconds.toFixed(1)}s before retry ${attempt + 1}/${maxRetries}...`);
-      await delay(waitSeconds * 1000);
-    }
-  }
-}
-
-function withTimeout(promise, label, ms = LLM_CALL_TIMEOUT_MS) {
-  return Promise.race([
-    promise,
-    delay(ms).then(() => {
-      throw new Error(`${label} timed out after ${ms}ms`);
-    }),
-  ]);
 }
 
 function stripDataUrlPrefix(data) {

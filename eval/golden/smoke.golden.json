@@ -1,0 +1,43 @@
+{
+  "docPath": "../fixtures/smoke-doc.pdf",
+  "unitType": "pdf",
+  "questions": [
+    {
+      "q": "What does the loss function measure during training?",
+      "goldLocations": [
+        "page 1"
+      ]
+    },
+    {
+      "q": "How does backpropagation compute gradients for each weight?",
+      "goldLocations": [
+        "page 2"
+      ]
+    },
+    {
+      "q": "What happens when the learning rate in gradient descent is too large?",
+      "goldLocations": [
+        "page 3"
+      ]
+    },
+    {
+      "q": "Which regularization methods help reduce overfitting?",
+      "goldLocations": [
+        "page 4"
+      ]
+    },
+    {
+      "q": "Why is the area under the ROC curve useful for imbalanced classes?",
+      "goldLocations": [
+        "page 5"
+      ]
+    },
+    {
+      "q": "How is precision defined using the confusion matrix?",
+      "goldLocations": [
+        "page 6"
+      ]
+    }
+  ],
+  "_note": "Synthetic fixture: fully verified by construction (each question was written against its page)."
+}

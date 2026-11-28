@@ -1,0 +1,132 @@
+{
+  "evaluatedAt": "2026-11-28T09:49:56.700Z",
+  "goldenFile": "smoke.golden.json",
+  "docPath": "smoke-doc.pdf",
+  "units": 6,
+  "questions": 6,
+  "embeddingModel": "Xenova/all-MiniLM-L6-v2",
+  "embeddingDimensions": 384,
+  "rrf": {
+    "k": 60,
+    "depth": 10
+  },
+  "results": [
+    {
+      "strategy": "page",
+      "retriever": "bm25",
+      "chunks": 6,
+      "indexEmbedMs": 445,
+      "hitAt1": 1,
+      "hitAt3": 1,
+      "hitAt5": 1,
+      "mrr": 1,
+      "ndcgAt5": 1,
+      "latencyP50Ms": 0,
+      "latencyP95Ms": 1
+    },
+    {
+      "strategy": "page",
+      "retriever": "dense",
+      "chunks": 6,
+      "indexEmbedMs": 445,
+      "hitAt1": 1,
+      "hitAt3": 1,
+      "hitAt5": 1,
+      "mrr": 1,
+      "ndcgAt5": 1,
+      "latencyP50Ms": 5,
+      "latencyP95Ms": 7
+    },
+    {
+      "strategy": "page",
+      "retriever": "hybrid",
+      "chunks": 6,
+      "indexEmbedMs": 445,
+      "hitAt1": 1,
+      "hitAt3": 1,
+      "hitAt5": 1,
+      "mrr": 1,
+      "ndcgAt5": 1,
+      "latencyP50Ms": 4,
+      "latencyP95Ms": 33
+    },
+    {
+      "strategy": "window-2",
+      "retriever": "bm25",
+      "chunks": 6,
+      "indexEmbedMs": 105,
+      "hitAt1": 1,
+      "hitAt3": 1,
+      "hitAt5": 1,
+      "mrr": 1,
+      "ndcgAt5": 1,
+      "latencyP50Ms": 0,
+      "latencyP95Ms": 0
+    },
+    {
+      "strategy": "window-2",
+      "retriever": "dense",
+      "chunks": 6,
+      "indexEmbedMs": 105,
+      "hitAt1": 1,
+      "hitAt3": 1,
+      "hitAt5": 1,
+      "mrr": 1,
+      "ndcgAt5": 1,
+      "latencyP50Ms": 3,
+      "latencyP95Ms": 8
+    },
+    {
+      "strategy": "window-2",
+      "retriever": "hybrid",
+      "chunks": 6,
+      "indexEmbedMs": 105,
+      "hitAt1": 1,
+      "hitAt3": 1,
+      "hitAt5": 1,
+      "mrr": 1,
+      "ndcgAt5": 1,
+      "latencyP50Ms": 3,
+      "latencyP95Ms": 5
+    },
+    {
+      "strategy": "char-500",
+      "retriever": "bm25",
+      "chunks": 4,
+      "indexEmbedMs": 79,
+      "hitAt1": 1,
+      "hitAt3": 1,
+      "hitAt5": 1,
+      "mrr": 1,
+      "ndcgAt5": 1,
+      "latencyP50Ms": 0,
+      "latencyP95Ms": 0
+    },
+    {
+      "strategy": "char-500",
+      "retriever": "dense",
+      "chunks": 4,
+      "indexEmbedMs": 79,
+      "hitAt1": 1,
+      "hitAt3": 1,
+      "hitAt5": 1,
+      "mrr": 1,
+      "ndcgAt5": 1,
+      "latencyP50Ms": 3,
+      "latencyP95Ms": 36
+    },
+    {
+      "strategy": "char-500",
+      "retriever": "hybrid",
+      "chunks": 4,
+      "indexEmbedMs": 79,
+      "hitAt1": 1,
+      "hitAt3": 1,
+      "hitAt5": 1,
+      "mrr": 1,
+      "ndcgAt5": 1,
+      "latencyP50Ms": 3,
+      "latencyP95Ms": 5
+    }
+  ]
+}
