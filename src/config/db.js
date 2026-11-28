@@ -2,7 +2,11 @@ const Database = require('better-sqlite3');
 const fs = require('fs');
 const path = require('path');
 
-const dbPath = path.join(__dirname, '..', '..', 'data', 'app.sqlite');
+// Tests and e2e point DB_PATH at a throwaway file; the dev server uses the
+// default location under data/.
+const dbPath = process.env.DB_PATH
+  ? path.resolve(process.env.DB_PATH)
+  : path.join(__dirname, '..', '..', 'data', 'app.sqlite');
 
 // The data directory ships empty (gitignored), so create it before opening the DB.
 fs.mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -91,6 +95,17 @@ if (!columnExists('materials', 'units_total')) {
 }
 if (!columnExists('materials', 'units_done')) {
   db.exec('ALTER TABLE materials ADD COLUMN units_done INTEGER DEFAULT 0');
+}
+
+// Best-effort cleanup of throwaway databases (tests/e2e): close and remove the
+// files on exit so runs leave no litter. Never let cleanup break a run.
+if (process.env.DB_PATH) {
+  process.on('exit', () => {
+    try { db.close(); } catch { /* already closed */ }
+    for (const suffix of ['', '-wal', '-shm']) {
+      try { fs.unlinkSync(process.env.DB_PATH + suffix); } catch { /* ignore */ }
+    }
+  });
 }
 
 module.exports = db;

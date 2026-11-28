@@ -12,6 +12,15 @@ const { chunkUnits } = require('../services/chunking.service');
 const retrievalService = require('../services/retrieval.service');
 const { delay, callWithRetry, withTimeout, PACING_MS } = require('../utils/pace');
 
+// Uploads and cache-hit backfills are staged in data/ before ingestion. The
+// directory must be created here, not assumed: fresh clones and test runs
+// without the dev database on the default path have no data/ yet.
+const DATA_DIR = path.join(__dirname, '..', '..', 'data');
+
+function ensureDataDir() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
 function hashFile(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex');
 }
@@ -144,8 +153,9 @@ async function upload(req, res) {
     if (!chunkModel.hasChunks(cached.id, 'page')) {
       // Material processed before the retrieval upgrade existed: rebuild the
       // search index from the bytes we just received (ingestion only, no LLM).
-      const backfillPath = path.join(__dirname, '..', '..', 'data', `backfill-${cached.id}.${ext}`);
+      const backfillPath = path.join(DATA_DIR, `backfill-${cached.id}.${ext}`);
       try {
+        ensureDataDir();
         fs.writeFileSync(backfillPath, buffer);
         chunkModel.replaceChunks(cached.id, 'page', chunkUnits(await ingestUnits(backfillPath, ext), 'page'));
         await retrievalService.buildIndex(cached.id);
@@ -195,7 +205,8 @@ async function upload(req, res) {
     materialModel.updateStatus(materialId, 'processing');
   }
 
-  const tempPath = path.join(__dirname, '..', '..', 'data', `upload-${materialId}.${ext}`);
+  const tempPath = path.join(DATA_DIR, `upload-${materialId}.${ext}`);
+  ensureDataDir();
   fs.writeFileSync(tempPath, buffer);
 
   res.status(202).json({

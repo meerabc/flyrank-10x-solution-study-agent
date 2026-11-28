@@ -3,6 +3,9 @@
 // silently until the first real upload) and the LLM-output parsing.
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-only-secret-not-for-production';
+// Own throwaway database per test file process: parallel test files must not
+// share state or touch the dev database.
+process.env.DB_PATH = require('path').join(require('os').tmpdir(), `study-coach-tests-${process.pid}-${Date.now()}.sqlite`);
 
 const { test } = require('node:test');
 const assert = require('node:assert');

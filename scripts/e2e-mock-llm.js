@@ -10,6 +10,8 @@
 process.env.JWT_SECRET = 'e2e-secret-not-for-production';
 process.env.EMBEDDING_FAKE = '1';
 process.env.LLM_PACING_MS = '30';
+// Run against a throwaway database so e2e never touches the dev database.
+process.env.DB_PATH = require('path').join(require('os').tmpdir(), `study-coach-e2e-${process.pid}-${Date.now()}.sqlite`);
 
 const assert = require('assert');
 const crypto = require('crypto');

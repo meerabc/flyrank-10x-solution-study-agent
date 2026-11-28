@@ -6,6 +6,9 @@
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-only-secret-not-for-production';
 process.env.AUTH_RATE_LIMIT_MAX = process.env.AUTH_RATE_LIMIT_MAX || '100';
 process.env.EMBEDDING_FAKE = '1';
+// Each test file runs in its own process with its own throwaway database:
+// parallel test files must not share state or touch the dev database.
+process.env.DB_PATH = require('path').join(require('os').tmpdir(), `study-coach-tests-${process.pid}-${Date.now()}.sqlite`);
 
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -23,7 +26,9 @@ async function registerUser(label) {
     .post('/api/auth/register')
     .send({ email: `${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`, password: 'password123' });
   assert.strictEqual(res.status, 201);
-  return res.body.token;
+  // The register response carries the user's id: never guess it from table
+  // ordering — parallel test processes may register users concurrently.
+  return { token: res.body.token, userId: res.body.user.id };
 }
 
 function sha256(buffer) {
@@ -91,8 +96,7 @@ test('bm25: ranks the matching document first and returns nothing for disjoint q
 });
 
 test('ask endpoint returns fused results with intermediate rankings', async () => {
-  const token = await registerUser('ask');
-  const userId = db.prepare('SELECT id FROM users ORDER BY id DESC').get().id;
+  const { token, userId } = await registerUser('ask');
   const materialId = materialModel.createMaterial({
     userId,
     fileName: 'ask.pdf',
@@ -119,14 +123,11 @@ test('ask endpoint returns fused results with intermediate rankings', async () =
 });
 
 test('ask endpoint validates input and enforces ownership', async () => {
-  // Register the attacker first so the material's owner is the last
-  // registered user (registerUser always creates the most recent one).
-  const otherToken = await registerUser('ask-other');
-  const token = await registerUser('ask-owner');
-  const owner = db.prepare('SELECT id FROM users ORDER BY id DESC').get();
+  const otherToken = (await registerUser('ask-other')).token;
+  const { token, userId: ownerId } = await registerUser('ask-owner');
 
   const materialId = materialModel.createMaterial({
-    userId: owner.id,
+    userId: ownerId,
     fileName: 'ask2.pdf',
     fileHash: sha256(Buffer.from(`ask2 test ${Date.now()}`)),
     fileType: 'pdf',
@@ -151,8 +152,7 @@ test('ask endpoint validates input and enforces ownership', async () => {
 });
 
 test('ask on a done material with no stored chunks reports NOT_INDEXED', async () => {
-  const token = await registerUser('ask-legacy');
-  const userId = db.prepare('SELECT id FROM users ORDER BY id DESC').get().id;
+  const { token, userId } = await registerUser('ask-legacy');
   const materialId = materialModel.createMaterial({
     userId,
     fileName: 'legacy.pdf',

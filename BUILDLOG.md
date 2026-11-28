@@ -54,3 +54,33 @@ version serving many concurrent users would need a real queue.
 Google Gemini API, free tier, no cost incurred. Rate limits were hit and
 handled directly rather than avoided, both through corrected pacing and
 automatic retry with the delay Google's API specifies.
+
+## Flaky test postmortem: the 404 race
+
+The first external run of the suite failed one test (`ask endpoint returns
+fused results...`, `404 !== 200`) on a Windows machine that had passed
+nothing else wrong; the dev sandbox had shown 29/29 repeatedly. The cause
+was a real design flaw in the tests, not the environment: every test file
+ran against the same SQLite file as the dev server while `node --test`
+executes files as parallel processes, and several tests derived the
+material owner with `SELECT id FROM users ORDER BY id DESC` — true only
+if no other process registers a user between a test's own register call
+and the read. Under different scheduling the assumption breaks and `/ask`
+correctly answers 404 for a material the token's user does not own.
+
+Reproduced deterministically by inserting users from a second process
+while the suite ran (2-3 failures per run), then fixed at the root:
+`db.js` honours `DB_PATH`, every test file and the e2e script point it at
+a per-process throwaway database (so parallel files cannot interfere and
+the dev database is never touched), and all seven call sites now take the
+user id from the register response instead of guessing it from table
+ordering. Verified 8/8 five times under active concurrent-insert load,
+29/29 four consecutive full-suite runs, e2e pass, smoke eval unchanged,
+and `data/` empty after runs.
+
+The same change exposed a second latent bug: uploads were staged in
+`data/` but the directory was only ever created as a side effect of the
+database module opening its default file. Any environment without a
+pre-existing `data/` (fresh clone, CI, the new throwaway-database test
+runs) failed uploads with a 500 on `ENOENT`. The upload handler now
+creates the directory itself before staging a file.

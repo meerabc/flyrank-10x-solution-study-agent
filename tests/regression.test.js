@@ -1,12 +1,13 @@
 // Regression tests for the bug fixes in this iteration. Each test maps to a
 // concrete bug from the Phase 0 audit; see git history and BUILDLOG.md.
 //
-// Tests are self-sufficient (no .env needed) and run against the same SQLite
-// file as the dev server; they create uniquely-keyed rows and never modify
-// rows they did not create.
+// Tests are self-sufficient (no .env needed) and run against a throwaway
+// database per test file, so parallel test files never share state and the
+// dev database is never touched.
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-only-secret-not-for-production';
 process.env.AUTH_RATE_LIMIT_MAX = process.env.AUTH_RATE_LIMIT_MAX || '100';
+process.env.DB_PATH = require('path').join(require('os').tmpdir(), `study-coach-tests-${process.pid}-${Date.now()}.sqlite`);
 
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -24,7 +25,9 @@ async function registerUser(label) {
     .post('/api/auth/register')
     .send({ email: `${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`, password: 'password123' });
   assert.strictEqual(res.status, 201, `register failed: ${JSON.stringify(res.body)}`);
-  return res.body.token;
+  // The register response carries the user's id: never guess it from table
+  // ordering — parallel test processes may register users concurrently.
+  return { token: res.body.token, userId: res.body.user.id };
 }
 
 function sha256(buffer) {
@@ -32,13 +35,11 @@ function sha256(buffer) {
 }
 
 test('a user cannot log answers against another user\'s material (IDOR fix)', async () => {
-  const attackerToken = await registerUser('idor-attacker');
-  const ownerToken = await registerUser('idor-owner');
-  // registerUser always registers the most recent user, so this is the owner.
-  const owner = db.prepare('SELECT id FROM users ORDER BY id DESC').get();
+  const attackerToken = (await registerUser('idor-attacker')).token;
+  const { token: ownerToken, userId: ownerId } = await registerUser('idor-owner');
 
   const materialId = materialModel.createMaterial({
-    userId: owner.id,
+    userId: ownerId,
     fileName: 'owned.pdf',
     fileHash: sha256(Buffer.from('idor test file')),
     fileType: 'pdf',
@@ -76,14 +77,14 @@ test('a user cannot log answers against another user\'s material (IDOR fix)', as
 });
 
 test('uploading a file that is already processing returns the in-flight material instead of starting a second job', async () => {
-  const token = await registerUser('dedup');
-  // Unique content per run: the dev database persists between test runs, and
-  // the dedup check must apply to this run's hash only.
+  const { token, userId } = await registerUser('dedup');
+  // Unique content per run keeps the dedup check meaningful even though the
+  // throwaway database is fresh.
   const content = Buffer.from(`%PDF-1.4 dedup test content ${Date.now()}`);
   const hash = sha256(content);
 
   const existingId = materialModel.createMaterial({
-    userId: db.prepare('SELECT id FROM users ORDER BY id DESC').get().id,
+    userId,
     fileName: 'dedup.pdf',
     fileHash: hash,
     fileType: 'pdf',
@@ -104,10 +105,9 @@ test('uploading a file that is already processing returns the in-flight material
 });
 
 test('re-uploading a failed file reuses its row and clears the partial results', async () => {
-  const token = await registerUser('reuse');
+  const { token, userId } = await registerUser('reuse');
   const content = Buffer.from('%PDF-1.4 failed reuse test content');
   const hash = sha256(content);
-  const userId = db.prepare('SELECT id FROM users ORDER BY id DESC').get().id;
 
   const failedId = materialModel.createMaterial({ userId, fileName: 'retry.pdf', fileHash: hash, fileType: 'pdf' });
   const conceptId = conceptModel.saveConcept({
@@ -138,8 +138,7 @@ test('re-uploading a failed file reuses its row and clears the partial results',
 });
 
 test('quiz ordering is deterministic for a fresh user and puts a newly-wrong concept first', async () => {
-  const token = await registerUser('ordering');
-  const userId = db.prepare('SELECT id FROM users ORDER BY id DESC').get().id;
+  const { token, userId } = await registerUser('ordering');
   const materialId = materialModel.createMaterial({
     userId,
     fileName: 'ordering.pdf',
@@ -192,7 +191,7 @@ test('quiz ordering is deterministic for a fresh user and puts a newly-wrong con
 });
 
 test('upload rejects file content whose magic bytes do not match the extension', async () => {
-  const token = await registerUser('magic');
+  const { token } = await registerUser('magic');
   const res = await request(app)
     .post('/api/materials')
     .set('Authorization', `Bearer ${token}`)
