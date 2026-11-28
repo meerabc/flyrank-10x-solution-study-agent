@@ -77,7 +77,9 @@ test('a user cannot log answers against another user\'s material (IDOR fix)', as
 
 test('uploading a file that is already processing returns the in-flight material instead of starting a second job', async () => {
   const token = await registerUser('dedup');
-  const content = Buffer.from('%PDF-1.4 dedup test content');
+  // Unique content per run: the dev database persists between test runs, and
+  // the dedup check must apply to this run's hash only.
+  const content = Buffer.from(`%PDF-1.4 dedup test content ${Date.now()}`);
   const hash = sha256(content);
 
   const existingId = materialModel.createMaterial({

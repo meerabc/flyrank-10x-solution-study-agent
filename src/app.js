@@ -5,6 +5,7 @@ const { assertConfig } = require('./config/env');
 assertConfig();
 
 const express = require('express');
+const path = require('path');
 const db = require('./config/db');
 const authRoutes = require('./routes/auth.routes');
 const materialRoutes = require('./routes/material.routes');
@@ -13,6 +14,7 @@ const quizRoutes = require('./routes/quiz.routes');
 const app = express();
 
 app.use(express.json({ limit: '20mb' }));
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
