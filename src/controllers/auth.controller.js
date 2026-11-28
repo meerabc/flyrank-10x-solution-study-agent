@@ -16,7 +16,17 @@ async function register(req, res) {
   }
 
   const passwordHash = await hashPassword(password);
-  const userId = createUser(email, passwordHash);
+  let userId;
+  try {
+    userId = createUser(email, passwordHash);
+  } catch (err) {
+    // Two concurrent registrations of the same email can both pass the
+    // existence check above; the UNIQUE constraint is the source of truth.
+    if (String(err.message || '').includes('UNIQUE constraint failed')) {
+      return res.status(409).json({ error: 'Email already registered' });
+    }
+    throw err;
+  }
   const token = generateToken(userId);
 
   res.status(201).json({ token, user: { id: userId, email } });

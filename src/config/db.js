@@ -70,4 +70,16 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_answer_history_user_id ON answer_history(user_id);
 `);
 
+// Additive migrations, safe to run repeatedly on an existing database.
+function columnExists(table, column) {
+  return db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+}
+
+if (!columnExists('materials', 'units_total')) {
+  db.exec('ALTER TABLE materials ADD COLUMN units_total INTEGER');
+}
+if (!columnExists('materials', 'units_done')) {
+  db.exec('ALTER TABLE materials ADD COLUMN units_done INTEGER DEFAULT 0');
+}
+
 module.exports = db;
