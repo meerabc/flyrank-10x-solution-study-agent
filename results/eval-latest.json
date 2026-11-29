@@ -1,5 +1,5 @@
 {
-  "evaluatedAt": "2026-11-28T09:49:56.700Z",
+  "evaluatedAt": "2026-11-28T19:31:07.064Z",
   "goldenFile": "smoke.golden.json",
   "docPath": "smoke-doc.pdf",
   "units": 6,
@@ -15,7 +15,7 @@
       "strategy": "page",
       "retriever": "bm25",
       "chunks": 6,
-      "indexEmbedMs": 445,
+      "indexEmbedMs": 57439,
       "hitAt1": 1,
       "hitAt3": 1,
       "hitAt5": 1,
@@ -28,33 +28,33 @@
       "strategy": "page",
       "retriever": "dense",
       "chunks": 6,
-      "indexEmbedMs": 445,
+      "indexEmbedMs": 57439,
       "hitAt1": 1,
       "hitAt3": 1,
       "hitAt5": 1,
       "mrr": 1,
       "ndcgAt5": 1,
-      "latencyP50Ms": 5,
-      "latencyP95Ms": 7
+      "latencyP50Ms": 13,
+      "latencyP95Ms": 13
     },
     {
       "strategy": "page",
       "retriever": "hybrid",
       "chunks": 6,
-      "indexEmbedMs": 445,
+      "indexEmbedMs": 57439,
       "hitAt1": 1,
       "hitAt3": 1,
       "hitAt5": 1,
       "mrr": 1,
       "ndcgAt5": 1,
-      "latencyP50Ms": 4,
-      "latencyP95Ms": 33
+      "latencyP50Ms": 13,
+      "latencyP95Ms": 14
     },
     {
       "strategy": "window-2",
       "retriever": "bm25",
       "chunks": 6,
-      "indexEmbedMs": 105,
+      "indexEmbedMs": 182,
       "hitAt1": 1,
       "hitAt3": 1,
       "hitAt5": 1,
@@ -67,33 +67,33 @@
       "strategy": "window-2",
       "retriever": "dense",
       "chunks": 6,
-      "indexEmbedMs": 105,
+      "indexEmbedMs": 182,
       "hitAt1": 1,
       "hitAt3": 1,
       "hitAt5": 1,
       "mrr": 1,
       "ndcgAt5": 1,
-      "latencyP50Ms": 3,
-      "latencyP95Ms": 8
+      "latencyP50Ms": 7,
+      "latencyP95Ms": 12
     },
     {
       "strategy": "window-2",
       "retriever": "hybrid",
       "chunks": 6,
-      "indexEmbedMs": 105,
+      "indexEmbedMs": 182,
       "hitAt1": 1,
       "hitAt3": 1,
       "hitAt5": 1,
       "mrr": 1,
       "ndcgAt5": 1,
-      "latencyP50Ms": 3,
-      "latencyP95Ms": 5
+      "latencyP50Ms": 9,
+      "latencyP95Ms": 15
     },
     {
       "strategy": "char-500",
       "retriever": "bm25",
       "chunks": 4,
-      "indexEmbedMs": 79,
+      "indexEmbedMs": 142,
       "hitAt1": 1,
       "hitAt3": 1,
       "hitAt5": 1,
@@ -106,27 +106,27 @@
       "strategy": "char-500",
       "retriever": "dense",
       "chunks": 4,
-      "indexEmbedMs": 79,
+      "indexEmbedMs": 142,
       "hitAt1": 1,
       "hitAt3": 1,
       "hitAt5": 1,
       "mrr": 1,
       "ndcgAt5": 1,
-      "latencyP50Ms": 3,
-      "latencyP95Ms": 36
+      "latencyP50Ms": 8,
+      "latencyP95Ms": 11
     },
     {
       "strategy": "char-500",
       "retriever": "hybrid",
       "chunks": 4,
-      "indexEmbedMs": 79,
+      "indexEmbedMs": 142,
       "hitAt1": 1,
       "hitAt3": 1,
       "hitAt5": 1,
       "mrr": 1,
       "ndcgAt5": 1,
-      "latencyP50Ms": 3,
-      "latencyP95Ms": 5
+      "latencyP50Ms": 9,
+      "latencyP95Ms": 11
     }
   ]
 }
