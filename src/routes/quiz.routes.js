@@ -8,5 +8,6 @@ router.use(requireAuth);
 
 router.get('/:id/quiz', quizController.getQuiz);
 router.post('/:id/answers', quizController.submitAnswer);
+router.post('/:id/ask', quizController.ask);
 
 module.exports = router;

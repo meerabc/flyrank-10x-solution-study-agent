@@ -1,7 +1,21 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-const model = genAI.getGenerativeModel({ model: 'gemini-3.5-flash-lite' });
+// Created lazily so a missing key produces a clear error at the point of use
+// (upload processing) instead of an obscure SDK error, and so the server can
+// start and serve auth/cache routes without a key.
+let model = null;
+
+function getModel() {
+  if (!model) {
+    if (!process.env.GEMINI_API_KEY) {
+      throw new Error('GEMINI_API_KEY is not set. Add it to .env (free key: https://aistudio.google.com/) and restart the server.');
+    }
+    model = new GoogleGenerativeAI(process.env.GEMINI_API_KEY).getGenerativeModel({
+      model: 'gemini-3.5-flash-lite',
+    });
+  }
+  return model;
+}
 
 const EXTRACTION_PROMPT = `You are analyzing one slide or page from study material.
 Identify the core teachable concept, ignoring filler like slide numbers, headers,
@@ -44,7 +58,7 @@ async function extractConcept({ text, images = [] }) {
     parts.push(base64ToImagePart(base64Data));
   });
 
-  const result = await model.generateContent(parts);
+  const result = await getModel().generateContent(parts);
   const responseText = result.response.text();
 
   const conceptMatch = responseText.match(/CONCEPT:\s*(.+)/);
@@ -58,7 +72,7 @@ async function extractConcept({ text, images = [] }) {
 
 async function generateQuestion({ concept }) {
   const prompt = `${QUESTION_PROMPT}\n\nConcept: "${concept}"`;
-  const result = await model.generateContent(prompt);
+  const result = await getModel().generateContent(prompt);
   const responseText = result.response.text();
 
   const questionMatch = responseText.match(/QUESTION:\s*(.+)/);
@@ -72,4 +86,29 @@ async function generateQuestion({ concept }) {
   };
 }
 
-module.exports = { extractConcept, generateQuestion };
+const GOLDEN_QUESTION_PROMPT = `You are helping build a retrieval benchmark. You are given the text of
+one page from study material. Write ONE natural study question a student might ask, whose complete
+answer is contained in this page's text. Do not mention "the page" or "the text" inside the question.
+If the page has no substantive content worth asking about (title page, agenda, divider), respond with
+"skip". Respond in this exact format:
+
+QUESTION: <the question>`;
+
+/**
+ * Drafts one question per page for the retrieval benchmark. The gold label of
+ * a drafted question is the page it was generated from; a human verifies the
+ * draft afterwards (see scripts/build-golden-draft.js).
+ */
+async function generateGoldenQuestion({ text }) {
+  const prompt = `${GOLDEN_QUESTION_PROMPT}\n\nPage text: "${text.slice(0, 4000)}"`;
+  const result = await getModel().generateContent(prompt);
+  const responseText = result.response.text();
+
+  if (/^\s*skip\s*\.?$/im.test(responseText)) {
+    return { question: null };
+  }
+  const questionMatch = responseText.match(/QUESTION:\s*(.+)/);
+  return { question: questionMatch ? questionMatch[1].trim() : null };
+}
+
+module.exports = { extractConcept, generateQuestion, generateGoldenQuestion, __setModelForTests: (fake) => { model = fake; } };

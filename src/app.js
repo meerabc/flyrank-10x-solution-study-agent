@@ -1,5 +1,11 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
+
+const { assertConfig } = require('./config/env');
+// Fail fast on unusable configuration (e.g. missing JWT secret) before any route is wired.
+assertConfig();
+
 const express = require('express');
+const path = require('path');
 const db = require('./config/db');
 const authRoutes = require('./routes/auth.routes');
 const materialRoutes = require('./routes/material.routes');
@@ -8,6 +14,7 @@ const quizRoutes = require('./routes/quiz.routes');
 const app = express();
 
 app.use(express.json({ limit: '20mb' }));
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });

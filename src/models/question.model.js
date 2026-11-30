@@ -39,9 +39,10 @@ function getWeakConcepts(materialId, userId, limit = 5) {
     WHERE c.material_id = ?
     GROUP BY c.id
     ORDER BY
-      wrong_ratio DESC,
-      CASE WHEN COUNT(ah.id) = 0 THEN 0 ELSE 1 END,
-      last_wrong_at DESC
+      COALESCE(wrong_ratio, 1) DESC,
+      total_attempts DESC,
+      last_wrong_at DESC,
+      c.id ASC
     LIMIT ?
   `).all(userId, materialId, limit);
 }

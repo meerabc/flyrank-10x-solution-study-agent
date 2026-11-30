@@ -9,8 +9,4 @@ function saveConcept({ materialId, sourceLocation, conceptText, confidence }) {
   return result.lastInsertRowid;
 }
 
-function getConceptsByMaterial(materialId) {
-  return db.prepare('SELECT * FROM concepts WHERE material_id = ?').all(materialId);
-}
-
-module.exports = { saveConcept, getConceptsByMaterial };
+module.exports = { saveConcept };
