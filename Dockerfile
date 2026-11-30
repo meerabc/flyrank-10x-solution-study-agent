@@ -7,8 +7,13 @@ FROM node:22-slim
 
 WORKDIR /app
 
+# node:22-slim has no compiler. bcrypt and better-sqlite3 compile from source
+# when their prebuilt binaries can't be fetched, so install the toolchain first.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
+
 # Install dependencies first so this layer is cached across code changes.
-# bcrypt and better-sqlite3 ship prebuilt binaries for linux x64 glibc.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
